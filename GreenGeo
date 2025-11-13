@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forest Threat Monitoring Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Roboto', sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            overflow-x: hidden;
+        }
+        
+        .dashboard-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c5530, #4a7c59);
+            color: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+        }
+        
+        .header h1 {
+            font-weight: 500;
+            font-size: 1.8rem;
+            display: flex;
+            align-items: center;
+        }
+        
+        .header h1 i {
+            margin-right: 10px;
+        }
+        
+        .dashboard-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .sidebar {
+            width: 300px;
+            background-color: white;
+            padding: 1.5rem;
+            overflow-y: auto;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
+            z-index: 500;
+        }
+        
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+        
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        
+        .stats-panel {
+            display: flex;
+            background-color: white;
+            padding: 1rem;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+            z-index: 500;
+        }
+        
+        .stat-card {
+            flex: 1;
+            padding: 1rem;
+            text-align: center;
+            border-right: 1px solid #eee;
+        }
+        
+        .stat-card:last-child {
+            border-right: none;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: #666;
+        }
+        
+        .fire-alert {
+            color: #e74c3c;
+        }
+        
+        .chainsaw-alert {
+            color: #e67e22;
+        }
+        
+        .section-title {
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            color: #2c5530;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+        }
+        
+        .section-title i {
+            margin-right: 8px;
+        }
+        
+        .alert-list {
+            margin-bottom: 2rem;
+        }
+        
+        .alert-item {
+            padding: 0.8rem;
+            border-left: 4px solid;
+            margin-bottom: 0.8rem;
+            background-color: #f9f9f9;
+            border-radius: 0 4px 4px 0;
+            display: flex;
+            align-items: center;
+        }
+        
+        .alert-item.fire {
+            border-left-color: #e74c3c;
+        }
+        
+        .alert-item.chainsaw {
+            border-left-color: #e67e22;
+        }
+        
+        .alert-item.other {
+            border-left-color: #3498db;
+        }
+        
+        .alert-icon {
+            margin-right: 10px;
+            font-size: 1.2rem;
+        }
+        
+        .alert-details {
+            flex: 1;
+        }
+        
+        .alert-title {
+            font-weight: 500;
+            margin-bottom: 0.2rem;
+        }
+        
+        .alert-time {
+            font-size: 0.8rem;
+            color: #777;
+        }
+        
+        .alert-actions {
+            display: flex;
+        }
+        
+        .alert-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #777;
+            margin-left: 5px;
+        }
+        
+        .alert-btn:hover {
+            color: #333;
+        }
+        
+        .sensor-status {
+            margin-bottom: 2rem;
+        }
+        
+        .sensor-item {
+            display: flex;
+            align-items: center;
+            padding: 0.8rem 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .sensor-icon {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+        
+        .sensor-icon.online {
+            background-color: #2ecc71;
+        }
+        
+        .sensor-icon.offline {
+            background-color: #e74c3c;
+        }
+        
+        .sensor-icon.warning {
+            background-color: #f39c12;
+        }
+        
+        .sensor-info {
+            flex: 1;
+        }
+        
+        .sensor-name {
+            font-weight: 500;
+        }
+        
+        .sensor-location {
+            font-size: 0.8rem;
+            color: #777;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+        
+        .control-btn {
+            background-color: #2c5530;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+        
+        .control-btn i {
+            margin-right: 5px;
+        }
+        
+        .control-btn:hover {
+            background-color: #4a7c59;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: white;
+            padding: 1rem;
+            border-radius: 4px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+        
+        .legend-color.fire {
+            background-color: #e74c3c;
+        }
+        
+        .legend-color.chainsaw {
+            background-color: #e67e22;
+        }
+        
+        .legend-color.sensor {
+            background-color: #3498db;
+        }
+        
+        .time-filter {
+            margin-bottom: 1rem;
+        }
+        
+        .time-filter select {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard-content {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                max-height: 40vh;
+            }
+            
+            .stats-panel {
+                flex-wrap: wrap;
+            }
+            
+            .stat-card {
+                flex: 0 0 50%;
+                border-right: 1px solid #eee;
+                border-bottom: 1px solid #eee;
+            }
+            
+            .stat-card:nth-child(2n) {
+                border-right: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <header class="header">
+            <h1><i>🌲</i> Forest Threat Monitoring Dashboard</h1>
+        </header>
+        
+        <div class="dashboard-content">
+            <aside class="sidebar">
+                <div class="controls">
+                    <button class="control-btn" id="refresh-btn"><i>🔄</i> Refresh Data</button>
+                    <button class="control-btn" id="simulate-btn"><i>➕</i> Simulate Alert</button>
+                </div>
+                
+                <div class="time-filter">
+                    <select id="time-range">
+                        <option value="1">Last 1 hour</option>
+                        <option value="6">Last 6 hours</option>
+                        <option value="24" selected>Last 24 hours</option>
+                        <option value="168">Last 7 days</option>
+                    </select>
+                </div>
+                
+                <div class="alert-list">
+                    <h2 class="section-title"><i>⚠️</i> Recent Alerts</h2>
+                    <div id="alerts-container">
+                        <!-- Alerts will be populated by JavaScript -->
+                    </div>
+                </div>
+                
+                <div class="sensor-status">
+                    <h2 class="section-title"><i>📡</i> Sensor Status</h2>
+                    <div id="sensors-container">
+                        <!-- Sensor status will be populated by JavaScript -->
+                    </div>
+                </div>
+            </aside>
+            
+            <main class="main-content">
+                <div class="map-container">
+                    <div id="map"></div>
+                    <div class="legend">
+                        <div class="legend-item">
+                            <div class="legend-color fire"></div>
+                            <span>Fire Alert</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color chainsaw"></div>
+                            <span>Chainsaw Detection</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color sensor"></div>
+                            <span>Acoustic Sensor</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="stats-panel">
+                    <div class="stat-card">
+                        <div class="stat-value fire-alert" id="fire-count">0</div>
+                        <div class="stat-label">Active Fire Alerts</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value chainsaw-alert" id="chainsaw-count">0</div>
+                        <div class="stat-label">Chainsaw Detections</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="sensor-count">0</div>
+                        <div class="stat-label">Active Sensors</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="response-count">0</div>
+                        <div class="stat-label">Rapid Responses</div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script>
+        // Initialize the map
+        const map = L.map('map').setView([-6.2, 106.8], 10); // Default to Jakarta area
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        
+        // Define custom icons
+        const fireIcon = L.divIcon({
+            html: '🔥',
+            iconSize: [24, 24],
+            className: 'fire-marker'
+        });
+        
+        const chainsawIcon = L.divIcon({
+            html: '🪚',
+            iconSize: [24, 24],
+            className: 'chainsaw-marker'
+        });
+        
+        const sensorIcon = L.divIcon({
+            html: '📡',
+            iconSize: [20, 20],
+            className: 'sensor-marker'
+        });
+        
+        // Sample data for demonstration
+        let alerts = [
+            {
+                id: 1,
+                type: 'fire',
+                title: 'VIIRS Fire Alert',
+                location: 'Bogor Forest Reserve',
+                coordinates: [-6.6, 106.8],
+                timestamp: new Date(Date.now() - 30 * 60000), // 30 minutes ago
+                confidence: 'high'
+            },
+            {
+                id: 2,
+                type: 'chainsaw',
+                title: 'Chainsaw Detected',
+                location: 'Taman Nasional Gunung Gede',
+                coordinates: [-6.79, 106.98],
+                timestamp: new Date(Date.now() - 45 * 60000), // 45 minutes ago
+                confidence: 'medium'
+            },
+            {
+                id: 3,
+                type: 'fire',
+                title: 'VIIRS Fire Alert',
+                location: 'Cibodas Biosphere Reserve',
+                coordinates: [-6.74, 107.0],
+                timestamp: new Date(Date.now() - 2 * 3600000), // 2 hours ago
+                confidence: 'medium'
+            },
+            {
+                id: 4,
+                type: 'chainsaw',
+                title: 'Chainsaw Detected',
+                location: 'Halimun Salak National Park',
+                coordinates: [-6.72, 106.45],
+                timestamp: new Date(Date.now() - 4 * 3600000), // 4 hours ago
+                confidence: 'high'
+            }
+        ];
+        
+        let sensors = [
+            { id: 1, name: 'Sensor A1', location: 'Bogor Forest', coordinates: [-6.6, 106.79], status: 'online', lastActive: new Date() },
+            { id: 2, name: 'Sensor B2', location: 'Gunung Gede', coordinates: [-6.79, 106.97], status: 'online', lastActive: new Date(Date.now() - 600000) },
+            { id: 3, name: 'Sensor C3', location: 'Cibodas', coordinates: [-6.74, 106.99], status: 'warning', lastActive: new Date(Date.now() - 1800000) },
+            { id: 4, name: 'Sensor D4', location: 'Halimun Salak', coordinates: [-6.72, 106.46], status: 'online', lastActive: new Date(Date.now() - 300000) },
+            { id: 5, name: 'Sensor E5', location: 'Puncak Area', coordinates: [-6.7, 107.0], status: 'offline', lastActive: new Date(Date.now() - 86400000) }
+        ];
+        
+        // Initialize markers and layers
+        let alertMarkers = [];
+        let sensorMarkers = [];
+        
+        // Function to update the dashboard with current data
+        function updateDashboard() {
+            // Update alert list
+            const alertsContainer = document.getElementById('alerts-container');
+            alertsContainer.innerHTML = '';
+            
+            alerts.forEach(alert => {
+                const alertElement = document.createElement('div');
+                alertElement.className = `alert-item ${alert.type}`;
+                
+                const icon = alert.type === 'fire' ? '🔥' : '🪚';
+                
+                alertElement.innerHTML = `
+                    <div class="alert-icon">${icon}</div>
+                    <div class="alert-details">
+                        <div class="alert-title">${alert.title}</div>
+                        <div class="alert-location">${alert.location}</div>
+                        <div class="alert-time">${formatTime(alert.timestamp)}</div>
+                    </div>
+                    <div class="alert-actions">
+                        <button class="alert-btn" title="View details">👁️</button>
+                        <button class="alert-btn" title="Mark as resolved">✅</button>
+                    </div>
+                `;
+                
+                alertsContainer.appendChild(alertElement);
+            });
+            
+            // Update sensor status
+            const sensorsContainer = document.getElementById('sensors-container');
+            sensorsContainer.innerHTML = '';
+            
+            sensors.forEach(sensor => {
+                const sensorElement = document.createElement('div');
+                sensorElement.className = 'sensor-item';
+                
+                sensorElement.innerHTML = `
+                    <div class="sensor-icon ${sensor.status}"></div>
+                    <div class="sensor-info">
+                        <div class="sensor-name">${sensor.name}</div>
+                        <div class="sensor-location">${sensor.location}</div>
+                    </div>
+                    <div class="sensor-status-text">${sensor.status.charAt(0).toUpperCase() + sensor.status.slice(1)}</div>
+                `;
+                
+                sensorsContainer.appendChild(sensorElement);
+            });
+            
+            // Update statistics
+            document.getElementById('fire-count').textContent = alerts.filter(a => a.type === 'fire').length;
+            document.getElementById('chainsaw-count').textContent = alerts.filter(a => a.type === 'chainsaw').length;
+            document.getElementById('sensor-count').textContent = sensors.filter(s => s.status === 'online').length;
+            document.getElementById('response-count').textContent = Math.floor(Math.random() * 10) + 1; // Random for demo
+            
+            // Update map markers
+            updateMapMarkers();
+        }
+        
+        // Function to update map markers
+        function updateMapMarkers() {
+            // Clear existing markers
+            alertMarkers.forEach(marker => map.removeLayer(marker));
+            sensorMarkers.forEach(marker => map.removeLayer(marker));
+            
+            alertMarkers = [];
+            sensorMarkers = [];
+            
+            // Add alert markers
+            alerts.forEach(alert => {
+                const icon = alert.type === 'fire' ? fireIcon : chainsawIcon;
+                const marker = L.marker(alert.coordinates, { icon: icon })
+                    .addTo(map)
+                    .bindPopup(`
+                        <strong>${alert.title}</strong><br>
+                        Location: ${alert.location}<br>
+                        Time: ${formatTime(alert.timestamp)}<br>
+                        Confidence: ${alert.confidence}
+                    `);
+                
+                alertMarkers.push(marker);
+            });
+            
+            // Add sensor markers
+            sensors.forEach(sensor => {
+                const marker = L.marker(sensor.coordinates, { icon: sensorIcon })
+                    .addTo(map)
+                    .bindPopup(`
+                        <strong>${sensor.name}</strong><br>
+                        Location: ${sensor.location}<br>
+                        Status: ${sensor.status}<br>
+                        Last Active: ${formatTime(sensor.lastActive)}
+                    `);
+                
+                sensorMarkers.push(marker);
+            });
+        }
+        
+        // Helper function to format time
+        function formatTime(date) {
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+            const diffHours = Math.floor(diffMs / 3600000);
+            
+            if (diffMins < 60) {
+                return `${diffMins} minute${diffMins !== 1 ? 's' : ''} ago`;
+            } else if (diffHours < 24) {
+                return `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
+            } else {
+                return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            }
+        }
+        
+        // Function to simulate a new alert
+        function simulateAlert() {
+            const alertTypes = ['fire', 'chainsaw'];
+            const locations = [
+                { name: 'Taman Nasional Ujung Kulon', coords: [-6.75, 105.33] },
+                { name: 'Taman Nasional Bromo Tengger Semeru', coords: [-7.9, 112.95] },
+                {name:'Taman National Lore Lindu', coords :[-0.9, 120.0]}, ];
+        }
